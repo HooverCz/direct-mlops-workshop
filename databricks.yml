@@ -1,0 +1,33 @@
+# This is a Databricks asset bundle definition for direct_mlops_workshop.
+# See https://docs.databricks.com/dev-tools/bundles/index.html for documentation.
+bundle:
+  name: direct_mlops_workshop
+  uuid: 20e42d0f-5df5-4823-88b3-ad36fa2d82c3
+
+# Includes the resource files (e.g. jobs, notebooks, etc.)
+include:
+  - resources/*.yml
+
+# Uses UV to build the wheel package
+artifacts:
+  default:
+    type: whl
+    build: uv build --wheel
+    path: .
+
+
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: << put your databricks workspace URL here >>
+
+  # prod:
+  #   mode: production
+  #   workspace:
+  #     host: << put your databricks workspace URL here >>
+  #     root_path: /Shared/${bundle.name}/${bundle.target}
+  #   run_as:
+  #     service_principal_name:  <<Service Principal application ID (client ID)>>

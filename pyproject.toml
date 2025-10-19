@@ -1,0 +1,36 @@
+[project]
+name = "direct_mlops_workshop"
+version = "0.0.1"
+authors = [{ name = "simon.dalecky@bighub.cz" }]
+requires-python = ">= 3.12"
+dependencies = [
+    "catboost>=1.2.8",
+    "databricks-feature-engineering>=0.13.0",
+    "loguru>=0.7.3",
+    "mlflow[databricks]>=3.4.0",
+    "pandas>=2.3.2",
+    "scikit-learn>=1.7.2",
+]
+
+[tool.pytest.ini_options]
+pythonpath = "src"
+testpaths = [
+    "tests",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "databricks-connect>=17.2.0",
+    "jupyter>=1.1.1",
+    "python-dotenv>=1.1.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/direct_mlops_workshop"]
+
+[project.scripts]
+main = "direct_mlops_workshop.main:main"

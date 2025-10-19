@@ -1,0 +1,92 @@
+resources:
+  jobs:
+    diabetes_regression_model_deployment:
+
+      name: diabetes_regression_model_deployment
+
+      # Job cluster(s) definition (in this case, we use a single job cluster)
+      job_clusters:
+        - job_cluster_key: ml_train_job_cluster
+          new_cluster:
+            spark_version: 17.2.x-scala2.13
+            azure_attributes:
+              first_on_demand: 1
+              spot_bid_max_price: -1
+            node_type_id: Standard_D4ds_v5
+            spark_env_vars:
+              PYSPARK_PYTHON: /databricks/python3/bin/python3
+            data_security_mode: DATA_SECURITY_MODE_DEDICATED
+            runtime_engine: STANDARD
+            kind: CLASSIC_PREVIEW
+            use_ml_runtime: true
+            is_single_node: true
+
+      schedule:
+        quartz_cron_expression: 1 0 6 * * ?
+        timezone_id: Europe/Belgrade
+        pause_status: UNPAUSED
+
+      email_notifications:
+        on_failure:
+          - your.email@domain.com
+
+      tasks:
+      # Preprocessing task
+        - task_key: 01_preprocessing
+          notebook_task:
+            notebook_path: ../src/01_preprocessing.ipynb # Path to the preprocessing notebook
+          libraries:
+            - whl: "../dist/*.whl" # Path to the wheel package (package is by default built in the root directory in dist/ folder)
+          job_cluster_key: ml_train_job_cluster
+
+      # Training task
+        - task_key: 02_train
+          depends_on:
+            - task_key: 01_preprocessing
+          notebook_task:
+            notebook_path: ../src/02_train.ipynb
+            base_parameters:
+              root_path: "${workspace.root_path}" # Path to the root path in the Databricks workspace of the bundle deployment
+          libraries:
+            - whl: "../dist/*.whl"
+          job_cluster_key: ml_train_job_cluster
+
+      # Evaluation task
+        - task_key: 03_evaluate
+          depends_on:
+            - task_key: 02_train
+          notebook_task:
+            notebook_path: ../src/03_evaluate.ipynb
+          libraries:
+            - whl: "../dist/*.whl"
+          job_cluster_key: ml_train_job_cluster
+
+      # Model improved task (condition task)
+        - task_key: model_improved
+          depends_on:
+            - task_key: 03_evaluate
+          condition_task:
+            op: EQUAL_TO
+            left: "{{tasks.03_evaluate.values.model_improved}}"
+            right: "True"
+
+      # Deploy serving endpoint task
+        - task_key: 04_deploy_serving_endpoint
+          depends_on:
+            - task_key: model_improved
+              outcome: "true"
+          notebook_task:
+            notebook_path: ../src/04_deploy_serving_endpoint.ipynb
+          libraries:
+            - whl: "../dist/*.whl"
+          job_cluster_key: ml_train_job_cluster
+
+      # Batch inference task
+        - task_key: 05_batch_inference
+          depends_on:
+            - task_key: "03_evaluate"
+          notebook_task:
+            notebook_path: ../src/05_batch_inference.ipynb
+          libraries:
+            - whl: "../dist/*.whl"
+          job_cluster_key: ml_train_job_cluster
